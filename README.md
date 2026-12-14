@@ -1,12 +1,15 @@
 # tvbox-source
 
-每日自动从上游同步 TVBox 配置文件及相关相对路径资源（`jar/`、`FTY/` 等），并为 `.jar` 自动计算并写入 `;md5;` 校验值，确保上游更新后电视盒可第一时间自动更新。
+每日自动从上游同步 TVBox 配置文件及相关爬虫资源，自动将 `.jar` 保存为 `.dat`（兼容 jsDelivr CDN）并注入 `;md5;` 校验值，确保上游更新后电视盒可第一时间自动更新。
 
 ## 电视盒配置地址（任选其一）
 
-- **GitHub Pages**：`https://cangshume.github.io/tvbox-source/config.json`
-- **jsDelivr（Fastly）**：`https://fastly.jsdelivr.net/gh/cangshume/tvbox-source@main/config.json`
-- **jsDelivr（Gcore）**：`https://gcore.jsdelivr.net/gh/cangshume/tvbox-source@main/config.json`
+- **GitHub Raw（直连推荐，实测约 700 KB/s）**：
+  `https://raw.githubusercontent.com/cangshume/tvbox-source/main/config.json`
+- **jsDelivr（Fastly CDN）**：
+  `https://fastly.jsdelivr.net/gh/cangshume/tvbox-source@main/config.json`
+- **jsDelivr（Gcore CDN）**：
+  `https://gcore.jsdelivr.net/gh/cangshume/tvbox-source@main/config.json`
 
 ## 自动同步说明
 

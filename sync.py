@@ -63,6 +63,13 @@ def normalize_relative_path(ref: str) -> str:
     return urllib.parse.unquote(clean).lstrip("/")
 
 
+def local_storage_path(rel_posix: str) -> str:
+    """Rename .jar -> .dat in repo so CDNs like jsDelivr don't block .jar with HTTP 403."""
+    if rel_posix.lower().endswith(".jar"):
+        return rel_posix[:-4] + ".dat"
+    return rel_posix
+
+
 def build_upstream_asset_url(rel_posix_path: str) -> str:
     encoded = urllib.parse.quote(rel_posix_path, safe="/-_.~")
     return f"{UPSTREAM_URL}/{encoded}"
@@ -90,15 +97,16 @@ def collect_relative_refs(raw_text: str) -> list[str]:
     return sorted(refs)
 
 
-def inject_jar_md5(config: dict, jar_md5_map: dict[str, str]) -> None:
+def inject_jar_md5(config: dict, jar_meta_map: dict[str, tuple[str, str]]) -> None:
     def rewrite(val: object) -> object:
         if not isinstance(val, str):
             return val
         clean = strip_md5(val)
         if clean.startswith("./"):
             rel = normalize_relative_path(clean)
-            if rel in jar_md5_map:
-                return f"{clean};md5;{jar_md5_map[rel]}"
+            if rel in jar_meta_map:
+                stored_rel, digest = jar_meta_map[rel]
+                return f"./{stored_rel};md5;{digest}"
         return val
 
     if "spider" in config:
@@ -127,19 +135,20 @@ def main() -> int:
     refs = collect_relative_refs(raw_text)
     print(f"[info] Found {len(refs)} relative asset(s): {refs}")
 
-    jar_md5_map: dict[str, str] = {}
+    jar_meta_map: dict[str, tuple[str, str]] = {}
     downloaded_paths: list[str] = []
 
     for ref in refs:
         rel_posix = normalize_relative_path(ref)
+        stored_rel = local_storage_path(rel_posix)
         # Prevent path traversal outside repo root
-        target = (ROOT_DIR / rel_posix).resolve()
+        target = (ROOT_DIR / stored_rel).resolve()
         if ROOT_DIR not in target.parents:
             print(f"[warn] Skipping unsafe path: {ref}", file=sys.stderr)
             continue
 
         asset_url = build_upstream_asset_url(rel_posix)
-        print(f"[info] Downloading {asset_url} -> {rel_posix}")
+        print(f"[info] Downloading {asset_url} -> {stored_rel}")
         try:
             data = fetch_bytes(asset_url)
         except Exception as exc:
@@ -148,25 +157,26 @@ def main() -> int:
             if rel_posix == main_spider:
                 raise RuntimeError(f"Mandatory main spider failed to download: {exc}") from exc
             print(f"[warn] Optional asset {rel_posix} failed ({exc}); keeping existing file if any.", file=sys.stderr)
-            if target.exists() and target.suffix.lower() == ".jar":
-                jar_md5_map[rel_posix] = md5_hex(target.read_bytes())
+            if target.exists() and rel_posix.lower().endswith(".jar"):
+                jar_meta_map[rel_posix] = (stored_rel, md5_hex(target.read_bytes()))
             continue
 
-        if target.suffix.lower() == ".jar":
+        if rel_posix.lower().endswith(".jar"):
             if len(data) < 1024 or looks_like_html_error(data):
                 raise RuntimeError(f"Downloaded jar {rel_posix} looks invalid (size={len(data)})")
-            jar_md5_map[rel_posix] = md5_hex(data)
-        elif target.suffix.lower() in {".js", ".json"} and looks_like_html_error(data):
-            print(f"[warn] {rel_posix} returned HTML error page; skipping overwrite.", file=sys.stderr)
-            continue
+            jar_meta_map[rel_posix] = (stored_rel, md5_hex(data))
+        elif rel_posix.lower().endswith((".js", ".json")):
+            if looks_like_html_error(data) or data == raw_bytes:
+                print(f"[warn] {rel_posix} returned error/fallback config page; skipping.", file=sys.stderr)
+                continue
 
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
-        downloaded_paths.append(rel_posix)
-        extra = f" md5={jar_md5_map[rel_posix]}" if rel_posix in jar_md5_map else ""
-        print(f"[ok] Saved {rel_posix} ({len(data)} bytes{extra})")
+        downloaded_paths.append(stored_rel)
+        extra = f" md5={jar_meta_map[rel_posix][1]}" if rel_posix in jar_meta_map else ""
+        print(f"[ok] Saved {stored_rel} ({len(data)} bytes{extra})")
 
-    inject_jar_md5(config, jar_md5_map)
+    inject_jar_md5(config, jar_meta_map)
 
     formatted = json.dumps(config, ensure_ascii=False, indent=2) + "\n"
     CONFIG_FILE.write_text(formatted, encoding="utf-8")
