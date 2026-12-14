@@ -1,5 +1,5 @@
 {
-  "spider": "./jar/spider.jar;md5;260ed9feb9da3e76147be7ee9e017005",
+  "spider": "./jar/spider.dat;md5;260ed9feb9da3e76147be7ee9e017005",
   "wallpaper": "https://wallpapers.gaoops.top/other",
   "notice": "🎉 欢迎使用剧荒克星！遇到问题请访问 www.gaoops.com 获取帮助",
   "slogan": "",
@@ -14,7 +14,7 @@
       "name": "🎬首页｜热播",
       "type": 3,
       "api": "csp_Douban",
-      "jar": "./jar/pbdb.jar;md5;eb9dd731d7104d38fcd239c3e21c99ef",
+      "jar": "./jar/pbdb.dat;md5;eb9dd731d7104d38fcd239c3e21c99ef",
       "searchable": 0,
       "quickSearch": 0,
       "filterable": 0
